@@ -22,7 +22,10 @@ export interface DiyanetDaySchedule {
   Yatsi: string;             // "19:10"
 }
 
+export type CountryCode = 'TR' | 'NL';
+
 export interface SavedLocation {
+  ulkeKodu?: CountryCode;
   sehirId: string;
   sehirAdi: string;
   ilceId: string;

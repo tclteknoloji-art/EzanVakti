@@ -1,7 +1,14 @@
-import type { DiyanetCity, DiyanetDaySchedule, DiyanetDistrict, SavedLocation } from '../types';
+import type {
+  CountryCode,
+  DiyanetCity,
+  DiyanetDaySchedule,
+  DiyanetDistrict,
+  SavedLocation,
+} from '../types';
 
 const API_BASE = 'https://ezanvakti.emushaf.net';
 const TURKEY_COUNTRY_ID = '2';
+export const NETHERLANDS_CITY_ID = '721';
 
 const LS_LOCATION_KEY = 'ezanvakti_location_v1';
 const LS_CITIES_KEY = 'ezanvakti_tr_cities_v1';
@@ -9,12 +16,43 @@ const LS_DISTRICTS_PREFIX = 'ezanvakti_districts_v1_';
 const LS_SCHEDULE_PREFIX = 'ezanvakti_schedule_v1_';
 
 export const DEFAULT_LOCATION: SavedLocation = {
+  ulkeKodu: 'TR',
   sehirId: '539',
   sehirAdi: 'İSTANBUL',
   ilceId: '17865',
   ilceAdi: 'AVCILAR',
   source: 'manual',
 };
+
+export function getLocationCountry(loc: SavedLocation): CountryCode {
+  if (loc.ulkeKodu) return loc.ulkeKodu;
+  return loc.sehirId === NETHERLANDS_CITY_ID ? 'NL' : 'TR';
+}
+
+export function getLocationTimeZone(loc: SavedLocation): string {
+  return getLocationCountry(loc) === 'NL' ? 'Europe/Amsterdam' : 'Europe/Istanbul';
+}
+
+/**
+ * Returns a Date object whose local getFullYear/getMonth/getDate/getHours/getMinutes/getSeconds
+ * reflect the exact wall-clock time in the target IANA timezone (e.g. Europe/Amsterdam or Europe/Istanbul).
+ */
+export function getNowInTimeZone(timeZone: string, baseDate = new Date()): Date {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).formatToParts(baseDate);
+
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value || 0);
+  const hour = get('hour') % 24;
+  return new Date(get('year'), get('month') - 1, get('day'), hour, get('minute'), get('second'));
+}
 
 export function normalizeTr(input: string): string {
   return input
@@ -32,14 +70,17 @@ export function normalizeTr(input: string): string {
     .replace(/ö/g, 'O')
     .replace(/Ç/g, 'C')
     .replace(/ç/g, 'C')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
-    .replace(/[^A-Z0-9\s]/g, ' ')
+    .replace(/[^A-Z0-9\s-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 export function formatTitleTr(str: string): string {
   return str
+    .trim()
     .toLocaleLowerCase('tr-TR')
     .split(' ')
     .map((w) => (w ? w[0].toLocaleUpperCase('tr-TR') + w.slice(1) : ''))
@@ -50,7 +91,11 @@ export function loadSavedLocation(): SavedLocation | null {
   try {
     const raw = localStorage.getItem(LS_LOCATION_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as SavedLocation;
+    const parsed = JSON.parse(raw) as SavedLocation;
+    if (!parsed.ulkeKodu) {
+      parsed.ulkeKodu = parsed.sehirId === NETHERLANDS_CITY_ID ? 'NL' : 'TR';
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -115,6 +160,10 @@ export async function fetchDistricts(sehirId: string): Promise<DiyanetDistrict[]
   return data;
 }
 
+export async function fetchNetherlandsCities(): Promise<DiyanetDistrict[]> {
+  return fetchDistricts(NETHERLANDS_CITY_ID);
+}
+
 export function formatDateDDMMYYYY(d: Date): string {
   const dd = String(d.getDate()).padStart(2, '0');
   const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -122,11 +171,13 @@ export function formatDateDDMMYYYY(d: Date): string {
   return `${dd}.${mm}.${yyyy}`;
 }
 
-export async function fetchMonthlySchedule(ilceId: string): Promise<DiyanetDaySchedule[]> {
+export async function fetchMonthlySchedule(
+  ilceId: string,
+  timeZone = 'Europe/Istanbul'
+): Promise<DiyanetDaySchedule[]> {
   const key = `${LS_SCHEDULE_PREFIX}${ilceId}`;
-  const todayStr = formatDateDDMMYYYY(new Date());
+  const todayStr = formatDateDDMMYYYY(getNowInTimeZone(timeZone));
 
-  // Use cached 30-day schedule if it covers today
   try {
     const cached = localStorage.getItem(key);
     if (cached) {
@@ -171,9 +222,16 @@ export function findDaySchedules(
   return { today, tomorrow, yesterday };
 }
 
+const NL_ALIASES: Record<string, string> = {
+  'S GRAVENHAGE': 'DEN HAAG',
+  'THE HAGUE': 'DEN HAAG',
+  'LAHEY': 'DEN HAAG',
+  'S HERTOGENBOSCH': 'DEN BOSCH',
+};
+
 /**
  * Uses browser Geolocation + reverse geocoding (Nominatim, fallback BigDataCloud)
- * to automatically match the user's Turkish İl / İlçe to Diyanet's district ID.
+ * to automatically match the user's location in Türkiye or Hollanda to Diyanet's ID.
  */
 export async function detectLocationByGPS(): Promise<SavedLocation> {
   if (!('geolocation' in navigator)) {
@@ -190,10 +248,10 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
 
   const { latitude, longitude } = pos.coords;
 
+  let countryCode = '';
   let provinceName = '';
   let districtCandidates: string[] = [];
 
-  // Primary: OpenStreetMap Nominatim (gives exact Turkish district)
   try {
     const nomRes = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=tr`
@@ -201,33 +259,66 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
     if (nomRes.ok) {
       const nom = await nomRes.json();
       const addr = nom.address || {};
+      countryCode = (addr.country_code || '').toUpperCase();
       provinceName = addr.province || addr.state || addr.city || '';
       districtCandidates = [
+        addr.city,
         addr.town,
+        addr.municipality,
         addr.county,
         addr.city_district,
         addr.district,
-        addr.municipality,
+        addr.village,
         addr.suburb,
-        addr.city,
       ].filter(Boolean);
     }
   } catch {
     // Fallback below
   }
 
-  // Fallback: BigDataCloud
-  if (!provinceName) {
+  if (!countryCode || (!provinceName && districtCandidates.length === 0)) {
     const bdcRes = await fetch(
       `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=tr`
     );
     if (bdcRes.ok) {
       const bdc = await bdcRes.json();
-      provinceName = bdc.principalSubdivision || bdc.city || '';
-      districtCandidates = [bdc.locality, bdc.city].filter(Boolean);
+      countryCode = (bdc.countryCode || countryCode || '').toUpperCase();
+      provinceName = bdc.principalSubdivision || bdc.city || provinceName;
+      districtCandidates = [bdc.city, bdc.locality, ...districtCandidates].filter(Boolean);
     }
   }
 
+  // Netherlands (Hollanda) matching
+  if (countryCode === 'NL') {
+    const nlCities = await fetchNetherlandsCities();
+    let matchedNl: DiyanetDistrict | undefined;
+
+    for (const cand of districtCandidates) {
+      const rawNorm = normalizeTr(cand);
+      const aliased = NL_ALIASES[rawNorm] || rawNorm;
+      matchedNl =
+        nlCities.find((d) => normalizeTr(d.IlceAdi) === aliased) ||
+        nlCities.find((d) => normalizeTr(d.IlceAdi).startsWith(aliased) || aliased.includes(normalizeTr(d.IlceAdi)));
+      if (matchedNl) break;
+    }
+
+    if (!matchedNl) {
+      matchedNl = nlCities.find((d) => normalizeTr(d.IlceAdi) === 'AMSTERDAM') || nlCities[0];
+    }
+
+    const loc: SavedLocation = {
+      ulkeKodu: 'NL',
+      sehirId: NETHERLANDS_CITY_ID,
+      sehirAdi: 'HOLLANDA',
+      ilceId: matchedNl.IlceID,
+      ilceAdi: matchedNl.IlceAdi.trim(),
+      source: 'gps',
+    };
+    saveLocation(loc);
+    return loc;
+  }
+
+  // Türkiye matching
   if (!provinceName) {
     throw new Error('Konumdan şehir bilgisi çözümlenemedi.');
   }
@@ -240,7 +331,7 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
     cities.find((c) => normProv.includes(normalizeTr(c.SehirAdi)) || normalizeTr(c.SehirAdi).includes(normProv));
 
   if (!matchedCity) {
-    throw new Error(`"${provinceName}" Türkiye illeriyle eşleştirilemedi.`);
+    throw new Error(`"${provinceName}" desteklenen ülkelerle (Türkiye / Hollanda) eşleştirilemedi.`);
   }
 
   const districts = await fetchDistricts(matchedCity.SehirID);
@@ -254,7 +345,6 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
     if (matchedDistrict) break;
   }
 
-  // If no exact district matched, fallback to city center (matching city name or first district)
   if (!matchedDistrict) {
     matchedDistrict =
       districts.find((d) => normalizeTr(d.IlceAdi) === normalizeTr(matchedCity.SehirAdi)) ||
@@ -263,10 +353,11 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
   }
 
   const loc: SavedLocation = {
+    ulkeKodu: 'TR',
     sehirId: matchedCity.SehirID,
     sehirAdi: matchedCity.SehirAdi,
     ilceId: matchedDistrict.IlceID,
-    ilceAdi: matchedDistrict.IlceAdi,
+    ilceAdi: matchedDistrict.IlceAdi.trim(),
     source: 'gps',
   };
 

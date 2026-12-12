@@ -5,6 +5,8 @@ import {
   detectLocationByGPS,
   fetchMonthlySchedule,
   findDaySchedules,
+  getLocationTimeZone,
+  getNowInTimeZone,
   loadSavedLocation,
 } from './api/diyanet';
 import { buildLivePrayerState, parseHHMMToSec } from './logic/prayerTime';
@@ -26,32 +28,27 @@ let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 // Optional URL demo mode (?demo=kerahat | urgent | warning | normal) for verifying visual states
 const demoParam = new URLSearchParams(window.location.search).get('demo');
 
-function getEffectiveNow(today: DiyanetDaySchedule): Date {
-  const realNow = new Date();
-  if (!demoParam) return realNow;
+function getEffectiveNow(today: DiyanetDaySchedule, tzNow: Date): Date {
+  if (!demoParam) return tzNow;
 
-  const simulated = new Date(realNow);
+  const simulated = new Date(tzNow);
   let targetSec = 0;
 
   if (demoParam === 'kerahat') {
-    // 15 minutes after Gunes (Sabah Kerahati -> Tam Bordo)
     targetSec = parseHHMMToSec(today.Gunes) + 15 * 60;
   } else if (demoParam === 'urgent') {
-    // 6 minutes before Ikindi (Son dakikalar -> Kırmızı)
     targetSec = parseHHMMToSec(today.Ikindi) - 6 * 60;
   } else if (demoParam === 'warning') {
-    // 22 minutes before Ikindi (Azalıyor -> Turuncu)
     targetSec = parseHHMMToSec(today.Ikindi) - 22 * 60;
   } else if (demoParam === 'normal') {
-    // 25 minutes after Ogle (Normal -> Turkuaz)
     targetSec = parseHHMMToSec(today.Ogle) + 25 * 60;
   } else {
-    return realNow;
+    return tzNow;
   }
 
   const h = Math.floor(targetSec / 3600) % 24;
   const m = Math.floor((targetSec % 3600) / 60);
-  simulated.setHours(h, m, realNow.getSeconds(), 0);
+  simulated.setHours(h, m, tzNow.getSeconds(), 0);
   return simulated;
 }
 
@@ -73,8 +70,10 @@ const modal = new LocationModal({
 function renderTick(): void {
   if (monthlySchedule.length === 0) return;
 
-  const { today, tomorrow, yesterday } = findDaySchedules(monthlySchedule, new Date());
-  const now = getEffectiveNow(today);
+  const tz = getLocationTimeZone(currentLocation);
+  const tzNow = getNowInTimeZone(tz);
+  const { today, tomorrow, yesterday } = findDaySchedules(monthlySchedule, tzNow);
+  const now = getEffectiveNow(today, tzNow);
   const liveState = buildLivePrayerState(today, tomorrow, yesterday, now);
 
   appEl.innerHTML = renderMainApp(liveState, currentLocation, deferredInstallPrompt !== null);
@@ -101,7 +100,8 @@ async function loadAndStart(): Promise<void> {
   appEl.innerHTML = renderLoadingScreen(currentLocation);
 
   try {
-    monthlySchedule = await fetchMonthlySchedule(currentLocation.ilceId);
+    const tz = getLocationTimeZone(currentLocation);
+    monthlySchedule = await fetchMonthlySchedule(currentLocation.ilceId, tz);
     renderTick();
     tickTimer = window.setInterval(renderTick, 1000);
   } catch (err) {
