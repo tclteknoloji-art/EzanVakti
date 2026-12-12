@@ -3,7 +3,7 @@
 @layer base {
   html, body {
     height: 100%;
-    background-color: #09090B;
+    background-color: #14161B;
     color: #FAFAFA;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
@@ -22,6 +22,58 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
+/* Dark Neumorphism (Soft 3D) Surfaces */
+.neu-bg {
+  background-color: #14161B;
+}
+
+.neu-raised {
+  background: linear-gradient(145deg, #1a1d24, #111318);
+  box-shadow:
+    6px 6px 14px #08090c,
+    -5px -5px 12px #1f222b,
+    inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.neu-raised:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 4px 4px 10px #090a0d,
+    inset -4px -4px 10px #1e212a;
+}
+
+.neu-raised-sm {
+  background: linear-gradient(145deg, #1a1d24, #111318);
+  box-shadow:
+    4px 4px 10px #08090c,
+    -3px -3px 8px #1f222b,
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.neu-raised-sm:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 3px 3px 7px #090a0d,
+    inset -3px -3px 7px #1e212a;
+}
+
+.neu-inset {
+  background: #121419;
+  box-shadow:
+    inset 8px 8px 18px #08090c,
+    inset -6px -6px 16px #1e212a,
+    0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.neu-inset-sm {
+  background: #111318;
+  box-shadow:
+    inset 4px 4px 10px #08090c,
+    inset -3px -3px 8px #1e212a;
+}
+
 @keyframes gentle-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.72; }
@@ -31,7 +83,6 @@
   animation: gentle-pulse 2s ease-in-out infinite;
 }
 
-/* Custom sleek dark scrollbar for city list */
 .custom-scroll::-webkit-scrollbar {
   width: 5px;
 }
@@ -39,6 +90,6 @@
   background: transparent;
 }
 .custom-scroll::-webkit-scrollbar-thumb {
-  background: #27272A;
+  background: #272a34;
   border-radius: 999px;
 }

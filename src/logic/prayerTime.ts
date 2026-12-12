@@ -53,17 +53,19 @@ export function computeArcTheme(
   if (isKerahat) {
     return {
       level: 'kerahat',
-      arcColor: '#9F1239',
-      arcGlow: 'rgba(159, 18, 57, 0.65)',
-      ambientRadial: 'radial-gradient(circle at 50% 24%, rgba(136, 19, 55, 0.34) 0%, rgba(9, 9, 11, 0) 68%)',
-      accentText: '#FB7185',
+      arcColor: '#BE123C',
+      arcDark: '#881337',
+      arcGlow: 'rgba(159, 18, 57, 0.72)',
+      ambientRadial: 'radial-gradient(circle at 50% 24%, rgba(159, 18, 57, 0.28) 0%, rgba(20, 22, 27, 0) 68%)',
+      accentText: '#FDA4AF',
       badgeBg: 'rgba(136, 19, 55, 0.55)',
       badgeText: '#FECDD3',
-      badgeBorder: 'rgba(190, 18, 60, 0.65)',
-      rowBg: 'rgba(136, 19, 55, 0.28)',
-      rowBorder: 'rgba(190, 18, 60, 0.45)',
+      badgeBorder: 'rgba(225, 29, 72, 0.6)',
+      rowBg: 'rgba(136, 19, 55, 0.30)',
+      activeNeuBg: 'linear-gradient(145deg, #5c0c23, #330613)',
+      rowBorder: 'rgba(225, 29, 72, 0.55)',
       dotColor: '#E11D48',
-      metaThemeColor: '#1A070D',
+      metaThemeColor: '#1C0D12',
       pulse: false,
     };
   }
@@ -80,16 +82,18 @@ export function computeArcTheme(
     return {
       level: 'urgent',
       arcColor: hex,
-      arcGlow: `rgba(${r}, ${g}, ${b}, 0.55)`,
-      ambientRadial: `radial-gradient(circle at 50% 24%, rgba(${r}, ${g}, ${b}, 0.20) 0%, rgba(9, 9, 11, 0) 65%)`,
-      accentText: '#F87171',
-      badgeBg: 'rgba(127, 29, 29, 0.45)',
-      badgeText: '#FCA5A5',
-      badgeBorder: 'rgba(239, 68, 68, 0.45)',
-      rowBg: 'rgba(239, 68, 68, 0.14)',
-      rowBorder: 'rgba(239, 68, 68, 0.35)',
+      arcDark: '#991B1B',
+      arcGlow: `rgba(${r}, ${g}, ${b}, 0.62)`,
+      ambientRadial: `radial-gradient(circle at 50% 24%, rgba(${r}, ${g}, ${b}, 0.20) 0%, rgba(20, 22, 27, 0) 65%)`,
+      accentText: '#FCA5A5',
+      badgeBg: 'rgba(127, 29, 29, 0.48)',
+      badgeText: '#FECACA',
+      badgeBorder: 'rgba(239, 68, 68, 0.5)',
+      rowBg: 'rgba(239, 68, 68, 0.16)',
+      activeNeuBg: 'linear-gradient(145deg, #4c1111, #2a0808)',
+      rowBorder: 'rgba(239, 68, 68, 0.5)',
       dotColor: '#EF4444',
-      metaThemeColor: '#160909',
+      metaThemeColor: '#1B1113',
       pulse: remainingMin <= 5,
     };
   }
@@ -104,21 +108,23 @@ export function computeArcTheme(
     return {
       level: 'warning',
       arcColor: hex,
-      arcGlow: `rgba(${r}, ${g}, ${b}, 0.45)`,
-      ambientRadial: `radial-gradient(circle at 50% 24%, rgba(${r}, ${g}, ${b}, 0.14) 0%, rgba(9, 9, 11, 0) 65%)`,
-      accentText: '#FBBF24',
-      badgeBg: 'rgba(120, 53, 15, 0.4)',
+      arcDark: '#C2410C',
+      arcGlow: `rgba(${r}, ${g}, ${b}, 0.52)`,
+      ambientRadial: `radial-gradient(circle at 50% 24%, rgba(${r}, ${g}, ${b}, 0.16) 0%, rgba(20, 22, 27, 0) 65%)`,
+      accentText: '#FDBA74',
+      badgeBg: 'rgba(120, 53, 15, 0.45)',
       badgeText: '#FDE68A',
-      badgeBorder: 'rgba(245, 158, 11, 0.4)',
-      rowBg: 'rgba(245, 158, 11, 0.12)',
-      rowBorder: 'rgba(245, 158, 11, 0.3)',
-      dotColor: '#F59E0B',
-      metaThemeColor: '#09090B',
+      badgeBorder: 'rgba(249, 115, 22, 0.45)',
+      rowBg: 'rgba(245, 158, 11, 0.14)',
+      activeNeuBg: 'linear-gradient(145deg, #431e09, #291105)',
+      rowBorder: 'rgba(249, 115, 22, 0.48)',
+      dotColor: '#F97316',
+      metaThemeColor: '#14161B',
       pulse: false,
     };
   }
 
-  // Normal cyan zone (with subtle shift as progress approaches 68%)
+  // Normal cyan zone
   const t = Math.max(0, (progress - 45) / 23);
   const r = lerp(34, 56, t);
   const g = lerp(211, 189, t);
@@ -127,16 +133,18 @@ export function computeArcTheme(
   return {
     level: 'normal',
     arcColor: hex,
-    arcGlow: 'rgba(34, 211, 238, 0.42)',
-    ambientRadial: 'radial-gradient(circle at 50% 24%, rgba(34, 211, 238, 0.12) 0%, rgba(9, 9, 11, 0) 65%)',
-    accentText: '#22D3EE',
-    badgeBg: 'rgba(8, 51, 68, 0.45)',
+    arcDark: '#0E7490',
+    arcGlow: 'rgba(34, 211, 238, 0.50)',
+    ambientRadial: 'radial-gradient(circle at 50% 24%, rgba(34, 211, 238, 0.13) 0%, rgba(20, 22, 27, 0) 65%)',
+    accentText: '#67E8F9',
+    badgeBg: 'rgba(8, 51, 68, 0.48)',
     badgeText: '#A5F3FC',
-    badgeBorder: 'rgba(34, 211, 238, 0.32)',
-    rowBg: 'rgba(34, 211, 238, 0.10)',
-    rowBorder: 'rgba(34, 211, 238, 0.28)',
+    badgeBorder: 'rgba(34, 211, 238, 0.36)',
+    rowBg: 'rgba(34, 211, 238, 0.12)',
+    activeNeuBg: 'linear-gradient(145deg, #0e3a47, #09242d)',
+    rowBorder: 'rgba(34, 211, 238, 0.45)',
     dotColor: '#22D3EE',
-    metaThemeColor: '#09090B',
+    metaThemeColor: '#14161B',
     pulse: false,
   };
 }

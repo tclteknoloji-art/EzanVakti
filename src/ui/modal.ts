@@ -101,10 +101,10 @@ export class LocationModal {
               <button
                 data-city-id="${c.SehirID}"
                 type="button"
-                class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left text-sm transition ${
+                class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-left text-sm transition ${
                   isCurr
-                    ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-medium'
-                    : 'bg-zinc-900/70 text-zinc-200 hover:bg-zinc-800/90 border border-transparent'
+                    ? 'neu-inset-sm text-cyan-300 border border-cyan-500/40 font-semibold'
+                    : 'neu-raised-sm text-zinc-200 font-medium'
                 }"
               >
                 <span>${formatTitleTr(c.SehirAdi)}</span>
@@ -128,10 +128,10 @@ export class LocationModal {
               <button
                 data-district-id="${d.IlceID}"
                 type="button"
-                class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left text-sm transition ${
+                class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-left text-sm transition ${
                   isCurr
-                    ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-medium'
-                    : 'bg-zinc-900/70 text-zinc-200 hover:bg-zinc-800/90 border border-transparent'
+                    ? 'neu-inset-sm text-cyan-300 border border-cyan-500/40 font-semibold'
+                    : 'neu-raised-sm text-zinc-200 font-medium'
                 }"
               >
                 <span>${formatTitleTr(d.IlceAdi)}</span>
@@ -144,13 +144,13 @@ export class LocationModal {
     }
 
     this.overlay.innerHTML = `
-      <div class="w-full sm:max-w-md bg-[#111114] border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[86dvh] safe-bottom">
+      <div class="w-full sm:max-w-md neu-bg border-t sm:border border-zinc-800/80 rounded-t-[32px] sm:rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[86dvh] safe-bottom">
         <!-- Modal Header -->
-        <div class="px-5 pt-4 pb-3 border-b border-zinc-800/80 flex items-center justify-between">
-          <div class="flex items-center gap-2">
+        <div class="px-5 pt-4 pb-3 border-b border-zinc-800/70 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
             ${
               this.selectedCity
-                ? `<button id="btn-back-cities" type="button" class="w-7 h-7 rounded-lg bg-zinc-800 text-zinc-200 text-sm flex items-center justify-center hover:bg-zinc-700">‹</button>`
+                ? `<button id="btn-back-cities" type="button" class="neu-raised-sm w-8 h-8 rounded-xl text-zinc-200 text-sm flex items-center justify-center">‹</button>`
                 : ''
             }
             <div>
@@ -160,7 +160,7 @@ export class LocationModal {
               <p class="text-[11px] text-zinc-500">Diyanet İşleri Başkanlığı vakitleri</p>
             </div>
           </div>
-          <button id="btn-close-modal" type="button" class="w-8 h-8 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white text-xs flex items-center justify-center">
+          <button id="btn-close-modal" type="button" class="neu-raised-sm w-8 h-8 rounded-full text-zinc-400 hover:text-white text-xs flex items-center justify-center">
             ✕
           </button>
         </div>
@@ -174,7 +174,7 @@ export class LocationModal {
                   id="btn-gps-detect"
                   type="button"
                   ${this.gpsLoading ? 'disabled' : ''}
-                  class="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-zinc-950 text-xs font-semibold flex items-center justify-center gap-2 transition active:scale-[0.99]"
+                  class="neu-raised w-full py-2.5 px-4 rounded-2xl text-cyan-300 disabled:opacity-60 text-xs font-semibold flex items-center justify-center gap-2"
                 >
                   <svg class="w-4 h-4 ${this.gpsLoading ? 'animate-spin' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
@@ -197,7 +197,7 @@ export class LocationModal {
               type="text"
               value="${this.searchQuery}"
               placeholder="${this.selectedCity ? 'İlçe ara...' : 'İl ara (örn: İstanbul, Ankara, İzmir...)'}"
-              class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#09090B] border border-zinc-800 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500/70"
+              class="neu-inset-sm w-full pl-9 pr-3 py-2.5 rounded-2xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-cyan-500/50"
             />
             <svg class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
@@ -206,7 +206,7 @@ export class LocationModal {
         </div>
 
         <!-- Scrollable List -->
-        <div id="loc-list" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-1.5 min-h-[220px]">
+        <div id="loc-list" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-2 min-h-[220px]">
           ${listHtml}
         </div>
 

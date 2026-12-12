@@ -47,6 +47,7 @@ export type UrgencyLevel = 'normal' | 'warning' | 'urgent' | 'kerahat';
 export interface ArcTheme {
   level: UrgencyLevel;
   arcColor: string;
+  arcDark: string;
   arcGlow: string;
   ambientRadial: string;
   accentText: string;
@@ -54,6 +55,7 @@ export interface ArcTheme {
   badgeText: string;
   badgeBorder: string;
   rowBg: string;
+  activeNeuBg: string;
   rowBorder: string;
   dotColor: string;
   metaThemeColor: string;
