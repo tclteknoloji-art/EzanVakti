@@ -284,7 +284,7 @@ export function renderMainApp(
 
           <!-- Discreet Footer -->
           <footer class="flex items-center justify-between px-1.5 pt-2 text-[11px] text-zinc-500">
-            <span>Diyanet İşleri Başkanlığı</span>
+            <span>Cevahir</span>
             ${
               canInstallPWA
                 ? `<button id="btn-install-footer" type="button" class="text-zinc-300 hover:text-white underline underline-offset-2 transition">Ana Ekrana Ekle</button>`
