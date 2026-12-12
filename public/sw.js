@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ezan-vakti-v4';
+const CACHE_NAME = 'ezan-vakti-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(request) || caches.match('./index.html'))
+        .catch(() => caches.match(request).then((res) => res || caches.match('./index.html')))
     );
     return;
   }

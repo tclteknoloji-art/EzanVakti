@@ -171,6 +171,16 @@ export function formatDateDDMMYYYY(d: Date): string {
   return `${dd}.${mm}.${yyyy}`;
 }
 
+async function fetchWithTimeout(url: string, timeoutMs = 7000): Promise<Response> {
+  const controller = new AbortController();
+  const id = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { signal: controller.signal });
+  } finally {
+    window.clearTimeout(id);
+  }
+}
+
 export async function fetchMonthlySchedule(
   ilceId: string,
   timeZone = 'Europe/Istanbul'
@@ -178,35 +188,52 @@ export async function fetchMonthlySchedule(
   const key = `${LS_SCHEDULE_PREFIX}${ilceId}`;
   const todayStr = formatDateDDMMYYYY(getNowInTimeZone(timeZone));
 
+  let staleFallback: DiyanetDaySchedule[] | null = null;
+
   try {
     const cached = localStorage.getItem(key);
     if (cached) {
       const parsed = JSON.parse(cached) as { ts: number; data: DiyanetDaySchedule[] };
-      const hasToday = parsed.data.some((row) => row.MiladiTarihKisa === todayStr);
-      if (hasToday) {
-        return parsed.data;
+      if (Array.isArray(parsed.data) && parsed.data.length > 0) {
+        staleFallback = parsed.data;
+        const hasToday = parsed.data.some((row) => row.MiladiTarihKisa === todayStr);
+        if (hasToday) {
+          return parsed.data;
+        }
       }
     }
   } catch {
     // ignore
   }
 
-  const res = await fetch(`${API_BASE}/vakitler/${ilceId}`);
-  if (!res.ok) throw new Error('Diyanet vakit verisi alınamadı');
-  const data = (await res.json()) as DiyanetDaySchedule[];
-
   try {
-    localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
-  } catch {
-    // ignore
+    const res = await fetchWithTimeout(`${API_BASE}/vakitler/${ilceId}`, 8000);
+    if (!res.ok) throw new Error('Diyanet vakit verisi alınamadı');
+    const data = (await res.json()) as DiyanetDaySchedule[];
+
+    try {
+      localStorage.setItem(key, JSON.stringify({ ts: Date.now(), data }));
+    } catch {
+      // ignore
+    }
+    return data;
+  } catch (err) {
+    if (staleFallback) {
+      return staleFallback;
+    }
+    throw err;
   }
-  return data;
 }
 
 export function findDaySchedules(
   schedule: DiyanetDaySchedule[],
   now: Date
-): { today: DiyanetDaySchedule; tomorrow: DiyanetDaySchedule | null; yesterday: DiyanetDaySchedule | null } {
+): {
+  today: DiyanetDaySchedule;
+  tomorrow: DiyanetDaySchedule | null;
+  yesterday: DiyanetDaySchedule | null;
+  isExactToday: boolean;
+} {
   const todayStr = formatDateDDMMYYYY(now);
   const tom = new Date(now);
   tom.setDate(tom.getDate() + 1);
@@ -215,11 +242,12 @@ export function findDaySchedules(
   yes.setDate(yes.getDate() - 1);
   const yesStr = formatDateDDMMYYYY(yes);
 
-  const today = schedule.find((d) => d.MiladiTarihKisa === todayStr) || schedule[0];
+  const exactToday = schedule.find((d) => d.MiladiTarihKisa === todayStr);
+  const today = exactToday || schedule[0];
   const tomorrow = schedule.find((d) => d.MiladiTarihKisa === tomStr) || null;
   const yesterday = schedule.find((d) => d.MiladiTarihKisa === yesStr) || null;
 
-  return { today, tomorrow, yesterday };
+  return { today, tomorrow, yesterday, isExactToday: Boolean(exactToday) };
 }
 
 const NL_ALIASES: Record<string, string> = {
@@ -230,7 +258,7 @@ const NL_ALIASES: Record<string, string> = {
 };
 
 /**
- * Uses browser Geolocation + reverse geocoding (Nominatim, fallback BigDataCloud)
+ * Uses browser Geolocation + reverse geocoding (Nominatim with fast timeout, fallback BigDataCloud)
  * to automatically match the user's location in Türkiye or Hollanda to Diyanet's ID.
  */
 export async function detectLocationByGPS(): Promise<SavedLocation> {
@@ -253,8 +281,9 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
   let districtCandidates: string[] = [];
 
   try {
-    const nomRes = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=tr`
+    const nomRes = await fetchWithTimeout(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=tr`,
+      4500
     );
     if (nomRes.ok) {
       const nom = await nomRes.json();
@@ -273,12 +302,13 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
       ].filter(Boolean);
     }
   } catch {
-    // Fallback below
+    // Fast failover to BigDataCloud below
   }
 
   if (!countryCode || (!provinceName && districtCandidates.length === 0)) {
-    const bdcRes = await fetch(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=tr`
+    const bdcRes = await fetchWithTimeout(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=tr`,
+      5000
     );
     if (bdcRes.ok) {
       const bdc = await bdcRes.json();

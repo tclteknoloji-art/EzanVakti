@@ -67,12 +67,28 @@ const modal = new LocationModal({
   canInstallNative: () => deferredInstallPrompt !== null,
 });
 
+let isRefreshingSchedule = false;
+
 function renderTick(): void {
-  if (monthlySchedule.length === 0) return;
+  if (monthlySchedule.length === 0 || modal.isOpen()) return;
 
   const tz = getLocationTimeZone(currentLocation);
   const tzNow = getNowInTimeZone(tz);
-  const { today, tomorrow, yesterday } = findDaySchedules(monthlySchedule, tzNow);
+  const { today, tomorrow, yesterday, isExactToday } = findDaySchedules(monthlySchedule, tzNow);
+
+  // If app stayed open past the cached 30-day window, refresh silently in background
+  if (!isExactToday && !isRefreshingSchedule) {
+    isRefreshingSchedule = true;
+    fetchMonthlySchedule(currentLocation.ilceId, tz)
+      .then((fresh) => {
+        monthlySchedule = fresh;
+      })
+      .catch(() => {})
+      .finally(() => {
+        isRefreshingSchedule = false;
+      });
+  }
+
   const now = getEffectiveNow(today, tzNow);
   const liveState = buildLivePrayerState(today, tomorrow, yesterday, now);
 
@@ -90,6 +106,13 @@ function renderTick(): void {
     renderTick();
   });
 }
+
+// Re-sync immediately when phone screen wakes up or returns to foreground
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    renderTick();
+  }
+});
 
 async function loadAndStart(): Promise<void> {
   if (tickTimer !== null) {
@@ -133,7 +156,8 @@ function hasTriedAutoGPS(): boolean {
   try {
     return localStorage.getItem(LS_GPS_TRIED_KEY) === '1';
   } catch {
-    return false;
+    // If localStorage is blocked (e.g. private/in-app browser), never auto-prompt GPS repeatedly
+    return true;
   }
 }
 

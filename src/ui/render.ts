@@ -232,7 +232,7 @@ export function renderMainApp(
           ${slots
             .map((slot, idx) => {
               const isActive = idx === activeIdx;
-              const isPast = idx < activeIdx;
+              const isPast = !state.isPreImsak && idx < activeIdx;
               return `
                 <div
                   role="button"

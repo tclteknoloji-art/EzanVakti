@@ -69,6 +69,7 @@ export interface LivePrayerState {
   today: DiyanetDaySchedule;
   slots: PrayerSlot[];
   activeIdx: number;
+  isPreImsak: boolean;
   active: PrayerSlot;
   next: PrayerSlot;
   isKerahat: boolean;

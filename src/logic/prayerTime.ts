@@ -254,10 +254,13 @@ export function buildLivePrayerState(
       ? 'İşrak / Duha Vakti'
       : `${active.label} Vakti`;
 
+  const isPreImsak = nowSec < starts[0];
+
   return {
     today,
     slots,
     activeIdx,
+    isPreImsak,
     active,
     next,
     isKerahat,

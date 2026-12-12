@@ -77,6 +77,10 @@ export class LocationModal {
     }
   }
 
+  public isOpen(): boolean {
+    return this.overlay !== null;
+  }
+
   public close(): void {
     if (this.overlay) {
       this.overlay.remove();
