@@ -1,0 +1,26 @@
+{
+  "name": "ezanvakti",
+  "version": "1.0.0",
+  "description": "",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tclteknoloji-art/EzanVakti.git"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/tclteknoloji-art/EzanVakti/issues"
+  },
+  "homepage": "https://github.com/tclteknoloji-art/EzanVakti#readme",
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
