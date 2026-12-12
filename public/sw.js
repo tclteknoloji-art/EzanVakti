@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ezan-vakti-v3';
+const CACHE_NAME = 'ezan-vakti-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -47,7 +47,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for app assets
+  // Network-first for HTML page navigations so app updates take effect immediately
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(request) || caches.match('./index.html'))
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for static assets (JS/CSS/icons)
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

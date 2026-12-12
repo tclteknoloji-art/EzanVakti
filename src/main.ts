@@ -127,13 +127,44 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Bootstrap: load saved location (or try silent GPS on very first visit)
+const LS_GPS_TRIED_KEY = 'ezanvakti_gps_tried_v1';
+
+function hasTriedAutoGPS(): boolean {
+  try {
+    return localStorage.getItem(LS_GPS_TRIED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markAutoGPSTried(): void {
+  try {
+    localStorage.setItem(LS_GPS_TRIED_KEY, '1');
+  } catch {
+    // ignore
+  }
+}
+
+// Bootstrap: load saved location (and attempt auto-GPS at most ONCE on first visit)
 async function init(): Promise<void> {
   const saved = loadSavedLocation();
-  if (!saved && 'geolocation' in navigator) {
-    // Start loading default right away so screen is never stuck,
-    // and silently upgrade to GPS location if user grants permission
+  if (!saved && !hasTriedAutoGPS() && 'geolocation' in navigator) {
+    // Start loading default right away so screen is never stuck
     loadAndStart();
+
+    // Mark tried immediately so app NEVER repeatedly asks for location on future opens
+    markAutoGPSTried();
+
+    // Skip silently if browser already knows permission is denied
+    try {
+      if ('permissions' in navigator && navigator.permissions.query) {
+        const perm = await navigator.permissions.query({ name: 'geolocation' as PermissionName });
+        if (perm.state === 'denied') return;
+      }
+    } catch {
+      // Safari does not always support permissions.query for geolocation
+    }
+
     try {
       const gpsLoc = await detectLocationByGPS();
       if (gpsLoc.ilceId !== currentLocation.ilceId) {
@@ -141,7 +172,7 @@ async function init(): Promise<void> {
         await loadAndStart();
       }
     } catch {
-      // Permission denied or unavailable; keep default & user can tap city to pick
+      // Permission denied or unavailable; keep default & user can tap city to pick manually
     }
   } else {
     await loadAndStart();

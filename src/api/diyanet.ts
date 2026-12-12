@@ -294,11 +294,16 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
     let matchedNl: DiyanetDistrict | undefined;
 
     for (const cand of districtCandidates) {
-      const rawNorm = normalizeTr(cand);
+      const rawNorm = normalizeTr(cand).replace(/^GEMEENTE\s+/, '').trim();
       const aliased = NL_ALIASES[rawNorm] || rawNorm;
+      if (!aliased) continue;
       matchedNl =
         nlCities.find((d) => normalizeTr(d.IlceAdi) === aliased) ||
-        nlCities.find((d) => normalizeTr(d.IlceAdi).startsWith(aliased) || aliased.includes(normalizeTr(d.IlceAdi)));
+        nlCities.find(
+          (d) =>
+            normalizeTr(d.IlceAdi).startsWith(aliased) ||
+            aliased.includes(normalizeTr(d.IlceAdi))
+        );
       if (matchedNl) break;
     }
 
