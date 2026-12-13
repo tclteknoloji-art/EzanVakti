@@ -86,32 +86,54 @@ export function renderMainApp(
       style="background-image: ${theme.ambientRadial};"
     >
       <div class="w-full max-w-[420px] flex-1 flex flex-col justify-between gap-4 py-1.5">
-        <!-- Top Header: Raised 3D Location Pill & Dates -->
-        <header class="flex items-center justify-between gap-3 pt-0.5">
-          <button
-            id="btn-open-location"
-            type="button"
-            class="neu-raised px-3.5 py-2 rounded-2xl text-left flex items-center gap-2.5 focus:outline-none"
-            aria-label="Konum ve şehir seçimi"
-          >
-            <span
-              class="w-2.5 h-2.5 rounded-full shrink-0 transition-all duration-500"
-              style="background: ${theme.arcColor}; box-shadow: 0 0 10px ${theme.arcGlow};"
-            ></span>
-            <div class="flex flex-col leading-tight">
-              <span class="inline-flex items-center gap-1 text-sm font-semibold tracking-tight text-white">
-                <span>${ilceLabel}</span>
-                <svg class="w-3.5 h-3.5 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="m6 9 6 6 6-6"/>
-                </svg>
-              </span>
-              <span class="text-[11px] text-zinc-500">
-                ${sehirLabel} · ${location.source === 'gps' ? 'GPS' : 'Seçili'}
-              </span>
-            </div>
-          </button>
+        <!-- Top Header: Raised 3D Location Pill + Minimal Diamond CEVAHİR Brand & Dates -->
+        <header class="flex items-center justify-between gap-2 pt-0.5">
+          <div class="flex items-center gap-2 min-w-0">
+            <button
+              id="btn-open-location"
+              type="button"
+              class="neu-raised px-3 py-2 rounded-2xl text-left flex items-center gap-2 focus:outline-none min-w-0"
+              aria-label="Konum ve şehir seçimi"
+            >
+              <span
+                class="w-2.5 h-2.5 rounded-full shrink-0 transition-all duration-500"
+                style="background: ${theme.arcColor}; box-shadow: 0 0 10px ${theme.arcGlow};"
+              ></span>
+              <div class="flex flex-col leading-tight min-w-0">
+                <span class="inline-flex items-center gap-1 text-sm font-semibold tracking-tight text-white">
+                  <span class="truncate max-w-[110px] sm:max-w-[140px]">${ilceLabel}</span>
+                  <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m6 9 6 6 6-6"/>
+                  </svg>
+                </span>
+                <span class="text-[11px] text-zinc-500 truncate max-w-[125px]">
+                  ${sehirLabel} · ${location.source === 'gps' ? 'GPS' : 'Seçili'}
+                </span>
+              </div>
+            </button>
 
-          <div class="text-right shrink-0 pr-1">
+            <span class="top-brand-signature" aria-label="Cevahir">
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                class="top-brand-gem"
+              >
+                <path
+                  d="M8 1.2L14 6.2L8 14.8L2 6.2L8 1.2Z"
+                  stroke="#7DD3FC"
+                  stroke-width="1.5"
+                  fill="rgba(125, 211, 252, 0.22)"
+                />
+                <path d="M2.6 6.2H13.4" stroke="#7DD3FC" stroke-width="1.1" />
+              </svg>
+              <span>CEVAHİR</span>
+            </span>
+          </div>
+
+          <div class="text-right shrink-0 pr-0.5">
             <div class="text-xs font-semibold text-zinc-200">${shortMiladi}</div>
             <div class="text-[11px] text-zinc-500 mt-0.5">${today.HicriTarihUzun || ''}</div>
           </div>

@@ -93,3 +93,22 @@
   background: #272a34;
   border-radius: 999px;
 }
+
+.top-brand-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.65rem;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+
+.top-brand-gem {
+  flex-shrink: 0;
+}
