@@ -5,6 +5,7 @@ import type {
   DiyanetDistrict,
   SavedLocation,
 } from '../types';
+import { mergeDistrictList, NL_ALIASES } from '../data/locations';
 
 const API_BASE = 'https://ezanvakti.emushaf.net';
 const TURKEY_COUNTRY_ID = '2';
@@ -141,14 +142,14 @@ export async function fetchDistricts(sehirId: string): Promise<DiyanetDistrict[]
     if (cached) {
       const parsed = JSON.parse(cached) as { ts: number; data: DiyanetDistrict[] };
       if (Date.now() - parsed.ts < 30 * 86400 * 1000 && parsed.data.length > 0) {
-        return parsed.data;
+        return mergeDistrictList(sehirId, parsed.data, normalizeTr);
       }
     }
   } catch {
     // ignore
   }
 
-  const res = await fetch(`${API_BASE}/ilceler/${sehirId}`);
+  const res = await fetchWithTimeout(`${API_BASE}/ilceler/${sehirId}`, 8000);
   if (!res.ok) throw new Error('İlçe listesi alınamadı');
   const data = (await res.json()) as DiyanetDistrict[];
 
@@ -157,7 +158,7 @@ export async function fetchDistricts(sehirId: string): Promise<DiyanetDistrict[]
   } catch {
     // ignore
   }
-  return data;
+  return mergeDistrictList(sehirId, data, normalizeTr);
 }
 
 export async function fetchNetherlandsCities(): Promise<DiyanetDistrict[]> {
@@ -250,30 +251,129 @@ export function findDaySchedules(
   return { today, tomorrow, yesterday, isExactToday: Boolean(exactToday) };
 }
 
-const NL_ALIASES: Record<string, string> = {
-  'S GRAVENHAGE': 'DEN HAAG',
-  'THE HAGUE': 'DEN HAAG',
-  'LAHEY': 'DEN HAAG',
-  'S HERTOGENBOSCH': 'DEN BOSCH',
-};
+export interface GeocodeInput {
+  countryCode: string;
+  provinceName: string;
+  districtCandidates: string[];
+}
 
 /**
- * Uses browser Geolocation + reverse geocoding (Nominatim with fast timeout, fallback BigDataCloud)
- * to automatically match the user's location in Türkiye or Hollanda to Diyanet's ID.
+ * Pure, deterministic resolver that maps reverse-geocoded TR/NL address candidates
+ * onto the exact Diyanet city/district (including merged metropolitan districts & Dutch aliases).
+ */
+export function resolveNetherlandsFromGeocode(
+  districtCandidates: string[],
+  nlCities: DiyanetDistrict[]
+): SavedLocation {
+  let matchedNl: DiyanetDistrict | undefined;
+  let displayOverride: string | null = null;
+
+  for (const cand of districtCandidates) {
+    const rawNorm = normalizeTr(cand).replace(/^GEMEENTE\s+/, '').trim();
+    if (!rawNorm) continue;
+    const aliased = normalizeTr(NL_ALIASES[rawNorm] || rawNorm);
+
+    if (rawNorm === 'DEN BOSCH' || rawNorm === 'S HERTOGENBOSCH' || rawNorm === 'S-HERTOGENBOSCH') {
+      displayOverride = 'DEN BOSCH';
+    }
+
+    matchedNl =
+      nlCities.find((d) => normalizeTr(d.IlceAdi) === aliased) ||
+      nlCities.find((d) => normalizeTr(d.IlceAdi) === rawNorm) ||
+      nlCities.find((d) => {
+        const dNorm = normalizeTr(d.IlceAdi);
+        return dNorm.startsWith(aliased + ' ') || dNorm.startsWith(aliased + '-') || dNorm.startsWith(aliased + '(');
+      });
+    if (matchedNl) break;
+  }
+
+  if (!matchedNl) {
+    matchedNl = nlCities.find((d) => normalizeTr(d.IlceAdi) === 'AMSTERDAM') || nlCities[0];
+  }
+
+  return {
+    ulkeKodu: 'NL',
+    sehirId: NETHERLANDS_CITY_ID,
+    sehirAdi: 'HOLLANDA',
+    ilceId: matchedNl.IlceID,
+    ilceAdi: (displayOverride || matchedNl.IlceAdi).trim(),
+    source: 'gps',
+  };
+}
+
+export function resolveTurkeyDistrictFromGeocode(
+  matchedCity: DiyanetCity,
+  districtCandidates: string[],
+  mergedDistricts: DiyanetDistrict[]
+): SavedLocation {
+  let matchedDistrict: DiyanetDistrict | undefined;
+
+  for (const cand of districtCandidates) {
+    const normCand = normalizeTr(cand)
+      .replace(/\s+ILCESI$/, '')
+      .replace(/\s+MAHALLESI$/, '')
+      .trim();
+    if (!normCand) continue;
+
+    matchedDistrict =
+      mergedDistricts.find((d) => normalizeTr(d.IlceAdi) === normCand) ||
+      mergedDistricts.find((d) => normCand.split(' ').includes(normalizeTr(d.IlceAdi)));
+    if (matchedDistrict) break;
+  }
+
+  if (!matchedDistrict) {
+    matchedDistrict =
+      mergedDistricts.find((d) => normalizeTr(d.IlceAdi) === normalizeTr(matchedCity.SehirAdi)) ||
+      mergedDistricts.find((d) => normalizeTr(d.IlceAdi) === 'MERKEZ') ||
+      mergedDistricts[0];
+  }
+
+  return {
+    ulkeKodu: 'TR',
+    sehirId: matchedCity.SehirID,
+    sehirAdi: matchedCity.SehirAdi,
+    ilceId: matchedDistrict.IlceID,
+    ilceAdi: matchedDistrict.IlceAdi.trim(),
+    source: 'gps',
+  };
+}
+
+async function getAccuratePosition(): Promise<GeolocationPosition> {
+  // Try pinpoint GPS first, fall back to network/cell positioning if high-accuracy times out indoors
+  try {
+    return await new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: true,
+        timeout: 9000,
+        maximumAge: 60000,
+      });
+    });
+  } catch (err) {
+    const geoErr = err as GeolocationPositionError | undefined;
+    if (geoErr && geoErr.code === 1) {
+      // PERMISSION_DENIED — do not retry
+      throw err;
+    }
+    return await new Promise<GeolocationPosition>((resolve, reject) => {
+      navigator.geolocation.getCurrentPosition(resolve, reject, {
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 180000,
+      });
+    });
+  }
+}
+
+/**
+ * Uses high-accuracy browser Geolocation + reverse geocoding (Nominatim zoom=14, fallback BigDataCloud)
+ * to accurately match the user's exact district/city in Türkiye or Hollanda to Diyanet's ID.
  */
 export async function detectLocationByGPS(): Promise<SavedLocation> {
   if (!('geolocation' in navigator)) {
     throw new Error('Tarayıcı konum özelliğini desteklemiyor.');
   }
 
-  const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, {
-      enableHighAccuracy: false,
-      timeout: 10000,
-      maximumAge: 300000,
-    });
-  });
-
+  const pos = await getAccuratePosition();
   const { latitude, longitude } = pos.coords;
 
   let countryCode = '';
@@ -282,8 +382,8 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
 
   try {
     const nomRes = await fetchWithTimeout(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=tr`,
-      4500
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=14&accept-language=tr`,
+      5000
     );
     if (nomRes.ok) {
       const nom = await nomRes.json();
@@ -291,12 +391,11 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
       countryCode = (addr.country_code || '').toUpperCase();
       provinceName = addr.province || addr.state || addr.city || '';
       districtCandidates = [
-        addr.city,
         addr.town,
-        addr.municipality,
-        addr.county,
         addr.city_district,
-        addr.district,
+        addr.county,
+        addr.municipality,
+        addr.city,
         addr.village,
         addr.suburb,
       ].filter(Boolean);
@@ -314,46 +413,17 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
       const bdc = await bdcRes.json();
       countryCode = (bdc.countryCode || countryCode || '').toUpperCase();
       provinceName = bdc.principalSubdivision || bdc.city || provinceName;
-      districtCandidates = [bdc.city, bdc.locality, ...districtCandidates].filter(Boolean);
+      districtCandidates = [bdc.locality, bdc.city, ...districtCandidates].filter(Boolean);
     }
   }
 
-  // Netherlands (Hollanda) matching
   if (countryCode === 'NL') {
     const nlCities = await fetchNetherlandsCities();
-    let matchedNl: DiyanetDistrict | undefined;
-
-    for (const cand of districtCandidates) {
-      const rawNorm = normalizeTr(cand).replace(/^GEMEENTE\s+/, '').trim();
-      const aliased = NL_ALIASES[rawNorm] || rawNorm;
-      if (!aliased) continue;
-      matchedNl =
-        nlCities.find((d) => normalizeTr(d.IlceAdi) === aliased) ||
-        nlCities.find(
-          (d) =>
-            normalizeTr(d.IlceAdi).startsWith(aliased) ||
-            aliased.includes(normalizeTr(d.IlceAdi))
-        );
-      if (matchedNl) break;
-    }
-
-    if (!matchedNl) {
-      matchedNl = nlCities.find((d) => normalizeTr(d.IlceAdi) === 'AMSTERDAM') || nlCities[0];
-    }
-
-    const loc: SavedLocation = {
-      ulkeKodu: 'NL',
-      sehirId: NETHERLANDS_CITY_ID,
-      sehirAdi: 'HOLLANDA',
-      ilceId: matchedNl.IlceID,
-      ilceAdi: matchedNl.IlceAdi.trim(),
-      source: 'gps',
-    };
+    const loc = resolveNetherlandsFromGeocode(districtCandidates, nlCities);
     saveLocation(loc);
     return loc;
   }
 
-  // Türkiye matching
   if (!provinceName) {
     throw new Error('Konumdan şehir bilgisi çözümlenemedi.');
   }
@@ -369,33 +439,8 @@ export async function detectLocationByGPS(): Promise<SavedLocation> {
     throw new Error(`"${provinceName}" desteklenen ülkelerle (Türkiye / Hollanda) eşleştirilemedi.`);
   }
 
-  const districts = await fetchDistricts(matchedCity.SehirID);
-
-  let matchedDistrict: DiyanetDistrict | undefined;
-  for (const cand of districtCandidates) {
-    const normCand = normalizeTr(cand);
-    matchedDistrict =
-      districts.find((d) => normalizeTr(d.IlceAdi) === normCand) ||
-      districts.find((d) => normCand.includes(normalizeTr(d.IlceAdi)));
-    if (matchedDistrict) break;
-  }
-
-  if (!matchedDistrict) {
-    matchedDistrict =
-      districts.find((d) => normalizeTr(d.IlceAdi) === normalizeTr(matchedCity.SehirAdi)) ||
-      districts.find((d) => normalizeTr(d.IlceAdi) === 'MERKEZ') ||
-      districts[0];
-  }
-
-  const loc: SavedLocation = {
-    ulkeKodu: 'TR',
-    sehirId: matchedCity.SehirID,
-    sehirAdi: matchedCity.SehirAdi,
-    ilceId: matchedDistrict.IlceID,
-    ilceAdi: matchedDistrict.IlceAdi.trim(),
-    source: 'gps',
-  };
-
+  const mergedDistricts = await fetchDistricts(matchedCity.SehirID);
+  const loc = resolveTurkeyDistrictFromGeocode(matchedCity, districtCandidates, mergedDistricts);
   saveLocation(loc);
   return loc;
 }

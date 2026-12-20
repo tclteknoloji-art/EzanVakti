@@ -11,6 +11,8 @@ import {
   saveLocation,
 } from '../api/diyanet';
 
+import { QUICK_SEARCH_PLACES, type QuickPlace } from '../data/locations';
+
 export interface ModalCallbacks {
   onSelectLocation: (loc: SavedLocation) => void;
   onTriggerInstall: () => void;
@@ -99,6 +101,16 @@ export class LocationModal {
     );
   }
 
+  private findQuickMatches(country: CountryCode, normQuery: string): QuickPlace[] {
+    if (!normQuery) return [];
+    return QUICK_SEARCH_PLACES.filter((p) => {
+      if (p.country !== country) return false;
+      if (normalizeTr(p.label).includes(normQuery)) return true;
+      if (normalizeTr(p.ilceAdi).includes(normQuery)) return true;
+      return p.keywords.some((kw) => normalizeTr(kw).includes(normQuery));
+    }).slice(0, 14);
+  }
+
   private render(currentLocation: SavedLocation): void {
     if (!this.overlay) return;
 
@@ -110,13 +122,41 @@ export class LocationModal {
 
     let listHtml = '';
     if (this.activeCountry === 'NL') {
-      const filtered = this.nlCities.filter((d) => !q || normalizeTr(d.IlceAdi).includes(q));
-      if (this.nlCities.length === 0 && !this.statusMessage) {
+      const quickMatches = this.findQuickMatches('NL', q);
+      const quickIds = new Set(quickMatches.map((p) => p.ilceId));
+      const filtered = this.nlCities.filter(
+        (d) => !quickIds.has(d.IlceID) && (!q || normalizeTr(d.IlceAdi).includes(q))
+      );
+
+      if (this.nlCities.length === 0 && quickMatches.length === 0 && !this.statusMessage) {
         listHtml = `<div class="py-8 text-center text-xs text-zinc-500">Hollanda şehirleri yükleniyor...</div>`;
-      } else if (filtered.length === 0) {
-        listHtml = `<div class="py-8 text-center text-xs text-zinc-500">Şehir bulunamadı</div>`;
+      } else if (filtered.length === 0 && quickMatches.length === 0) {
+        listHtml = `<div class="py-8 text-center text-xs text-zinc-500">Şehir veya semt bulunamadı</div>`;
       } else {
-        listHtml = filtered
+        const quickHtml = quickMatches
+          .map((p, i) => {
+            const isCurr =
+              p.ilceId === currentLocation.ilceId &&
+              normalizeTr(p.ilceAdi) === normalizeTr(currentLocation.ilceAdi);
+            return `
+              <button
+                data-quick-idx="${i}"
+                data-quick-country="NL"
+                type="button"
+                class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-left text-sm transition ${
+                  isCurr
+                    ? 'neu-inset-sm text-cyan-300 border border-cyan-500/40 font-semibold'
+                    : 'neu-raised-sm text-zinc-100 font-medium'
+                }"
+              >
+                <span>${p.label}</span>
+                <span class="text-[11px] text-zinc-500">${isCurr ? 'Seçili' : p.subtitle}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        const cityHtml = filtered
           .map((d) => {
             const isCurr = d.IlceID === currentLocation.ilceId;
             return `
@@ -135,15 +175,42 @@ export class LocationModal {
             `;
           })
           .join('');
+
+        listHtml = quickHtml + cityHtml;
       }
     } else if (!this.selectedCity) {
-      const filtered = this.cities.filter((c) => !q || normalizeTr(c.SehirAdi).includes(q));
-      if (this.cities.length === 0 && !this.statusMessage) {
+      const quickMatches = this.findQuickMatches('TR', q);
+      const filteredCities = this.cities.filter((c) => !q || normalizeTr(c.SehirAdi).includes(q));
+
+      if (this.cities.length === 0 && quickMatches.length === 0 && !this.statusMessage) {
         listHtml = `<div class="py-8 text-center text-xs text-zinc-500">İller yükleniyor...</div>`;
-      } else if (filtered.length === 0) {
-        listHtml = `<div class="py-8 text-center text-xs text-zinc-500">İl bulunamadı</div>`;
+      } else if (filteredCities.length === 0 && quickMatches.length === 0) {
+        listHtml = `<div class="py-8 text-center text-xs text-zinc-500">İl, ilçe veya semt bulunamadı</div>`;
       } else {
-        listHtml = filtered
+        const quickHtml = quickMatches
+          .map((p, i) => {
+            const isCurr =
+              p.ilceId === currentLocation.ilceId &&
+              normalizeTr(p.ilceAdi) === normalizeTr(currentLocation.ilceAdi);
+            return `
+              <button
+                data-quick-idx="${i}"
+                data-quick-country="TR"
+                type="button"
+                class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-left text-sm transition ${
+                  isCurr
+                    ? 'neu-inset-sm text-cyan-300 border border-cyan-500/40 font-semibold'
+                    : 'neu-raised-sm text-zinc-100 font-medium'
+                }"
+              >
+                <span>${p.label}</span>
+                <span class="text-[11px] text-cyan-400/80">${isCurr ? 'Seçili' : p.subtitle}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        const cityHtml = filteredCities
           .map((c) => {
             const isCurr = c.SehirID === currentLocation.sehirId;
             return `
@@ -157,11 +224,13 @@ export class LocationModal {
                 }"
               >
                 <span>${formatTitleTr(c.SehirAdi)}</span>
-                <span class="text-zinc-500 text-xs">›</span>
+                <span class="text-zinc-500 text-xs">İlçeler ›</span>
               </button>
             `;
           })
           .join('');
+
+        listHtml = quickHtml + cityHtml;
       }
     } else {
       const filtered = this.districts.filter((d) => !q || normalizeTr(d.IlceAdi).includes(q));
@@ -172,10 +241,13 @@ export class LocationModal {
       } else {
         listHtml = filtered
           .map((d) => {
-            const isCurr = d.IlceID === currentLocation.ilceId;
+            const isCurr =
+              d.IlceID === currentLocation.ilceId &&
+              normalizeTr(d.IlceAdi) === normalizeTr(currentLocation.ilceAdi);
             return `
               <button
                 data-district-id="${d.IlceID}"
+                data-district-name="${d.IlceAdi}"
                 type="button"
                 class="w-full flex items-center justify-between px-4 py-2.5 rounded-2xl text-left text-sm transition ${
                   isCurr
@@ -194,17 +266,17 @@ export class LocationModal {
 
     const headerTitle =
       this.activeCountry === 'NL'
-        ? 'Hollanda — Şehir Seçimi'
+        ? 'Hollanda — Şehir & Semt Seçimi'
         : this.selectedCity
           ? `${formatTitleTr(this.selectedCity.SehirAdi)} — İlçe Seçin`
-          : 'Konum & Şehir Seçimi';
+          : 'Konum, İl, İlçe & Semt';
 
     const searchPlaceholder =
       this.activeCountry === 'NL'
-        ? 'Şehir ara (örn: Amsterdam, Rotterdam, Den Haag...)'
+        ? 'Şehir / semt ara (Amsterdam, Lahey, Den Bosch...)'
         : this.selectedCity
-          ? 'İlçe ara...'
-          : 'İl ara (örn: İstanbul, Ankara, İzmir...)';
+          ? 'İlçe ara (Bağcılar, Avcılar, Kadıköy...)'
+          : 'İl, ilçe veya semt ara (Bağcılar, Avcılar, Güneşli...)';
 
     this.overlay.innerHTML = `
       <div class="w-full sm:max-w-md neu-bg border-t sm:border border-zinc-800/80 rounded-t-[32px] sm:rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[86dvh] safe-bottom">
@@ -390,6 +462,28 @@ export class LocationModal {
       this.callbacks.onTriggerInstall();
     });
 
+    // Quick search (İlçe / Semt / Alias) clicks
+    this.overlay.querySelectorAll<HTMLButtonElement>('[data-quick-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.quickIdx);
+        const country = (btn.dataset.quickCountry || this.activeCountry) as CountryCode;
+        const matches = this.findQuickMatches(country, q);
+        const place = matches[idx];
+        if (!place) return;
+        const loc: SavedLocation = {
+          ulkeKodu: place.country,
+          sehirId: place.sehirId,
+          sehirAdi: place.sehirAdi,
+          ilceId: place.ilceId,
+          ilceAdi: place.ilceAdi,
+          source: 'manual',
+        };
+        saveLocation(loc);
+        this.close();
+        this.callbacks.onSelectLocation(loc);
+      });
+    });
+
     // NL city clicks
     this.overlay.querySelectorAll<HTMLButtonElement>('[data-nl-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -430,12 +524,15 @@ export class LocationModal {
       });
     });
 
-    // TR District clicks
+    // TR District clicks (match by both ID and Name so shared metropolitan center IDs keep exact district name)
     this.overlay.querySelectorAll<HTMLButtonElement>('[data-district-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!this.selectedCity) return;
         const distId = btn.dataset.districtId!;
-        const dist = this.districts.find((d) => d.IlceID === distId);
+        const distName = btn.dataset.districtName || '';
+        const dist =
+          this.districts.find((d) => d.IlceID === distId && d.IlceAdi === distName) ||
+          this.districts.find((d) => d.IlceID === distId);
         if (!dist) return;
         const loc: SavedLocation = {
           ulkeKodu: 'TR',
