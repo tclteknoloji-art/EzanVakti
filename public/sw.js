@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ezan-vakti-v8';
+const CACHE_NAME = 'ezan-vakti-v9';
 const APP_SHELL = [
   './',
   './index.html',

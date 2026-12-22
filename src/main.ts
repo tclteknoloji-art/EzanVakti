@@ -114,13 +114,13 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-async function loadAndStart(): Promise<void> {
+async function loadAndStart(loadingTitle = 'Vakitler yükleniyor...'): Promise<void> {
   if (tickTimer !== null) {
     window.clearInterval(tickTimer);
     tickTimer = null;
   }
 
-  appEl.innerHTML = renderLoadingScreen(currentLocation);
+  appEl.innerHTML = renderLoadingScreen(currentLocation, loadingTitle);
 
   try {
     const tz = getLocationTimeZone(currentLocation);
@@ -169,38 +169,81 @@ function markAutoGPSTried(): void {
   }
 }
 
-// Bootstrap: load saved location (and attempt auto-GPS at most ONCE on first visit)
-async function init(): Promise<void> {
-  const saved = loadSavedLocation();
-  if (!saved && !hasTriedAutoGPS() && 'geolocation' in navigator) {
-    // Start loading default right away so screen is never stuck
-    loadAndStart();
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('timeout')), ms);
+    promise
+      .then((val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      })
+      .catch((err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
 
-    // Mark tried immediately so app NEVER repeatedly asks for location on future opens
+async function isGeolocationDenied(): Promise<boolean> {
+  try {
+    if ('permissions' in navigator && navigator.permissions.query) {
+      const perm = await navigator.permissions.query({ name: 'geolocation' as PermissionName });
+      return perm.state === 'denied';
+    }
+  } catch {
+    // Safari does not always support permissions.query for geolocation
+  }
+  return false;
+}
+
+// Bootstrap: live GPS verification on first connect (and on launch when user is in GPS mode)
+// showing the 3D spinning Ayasofya Camii medallion while verifying.
+async function init(): Promise<void> {
+  if (demoParam === 'splash') {
+    appEl.innerHTML = renderLoadingScreen(null, 'Konumunuz doğrulanıyor...', 'GPS ile il ve ilçe bulunuyor');
+    return;
+  }
+
+  const saved = loadSavedLocation();
+  const canGeo = 'geolocation' in navigator;
+
+  // Case 1: Very first visit -> show Ayasofya spinning logo and verify live GPS once
+  if (!saved && !hasTriedAutoGPS() && canGeo) {
     markAutoGPSTried();
 
-    // Skip silently if browser already knows permission is denied
-    try {
-      if ('permissions' in navigator && navigator.permissions.query) {
-        const perm = await navigator.permissions.query({ name: 'geolocation' as PermissionName });
-        if (perm.state === 'denied') return;
-      }
-    } catch {
-      // Safari does not always support permissions.query for geolocation
-    }
-
-    try {
-      const gpsLoc = await detectLocationByGPS();
-      if (gpsLoc.ilceId !== currentLocation.ilceId) {
+    if (!(await isGeolocationDenied())) {
+      appEl.innerHTML = renderLoadingScreen(null, 'Konumunuz doğrulanıyor...', 'GPS ile il ve ilçe bulunuyor');
+      try {
+        const gpsLoc = await withTimeout(detectLocationByGPS(), 9000);
         currentLocation = gpsLoc;
-        await loadAndStart();
+      } catch {
+        // Permission denied or unavailable; fall back cleanly to default location
       }
-    } catch {
-      // Permission denied or unavailable; keep default & user can tap city to pick manually
     }
-  } else {
-    await loadAndStart();
+    await loadAndStart('Vakitler hazırlanıyor...');
+    return;
   }
+
+  // Case 2: Returning user in GPS mode -> quick live verification with Ayasofya splash
+  // so traveling across districts/cities/countries updates automatically without repeating prompts if denied.
+  if (saved && saved.source === 'gps' && canGeo && !(await isGeolocationDenied())) {
+    appEl.innerHTML = renderLoadingScreen(
+      saved,
+      'Konum doğrulanıyor...',
+      `${saved.ilceAdi} · Anlık GPS kontrolü`
+    );
+    try {
+      const gpsLoc = await withTimeout(detectLocationByGPS(), 4500);
+      currentLocation = gpsLoc;
+    } catch {
+      // Offline or indoors; keep last verified GPS location seamlessly
+    }
+    await loadAndStart('Vakitler hazırlanıyor...');
+    return;
+  }
+
+  // Case 3: Manual city selection -> load directly
+  await loadAndStart('Vakitler hazırlanıyor...');
 }
 
 init();

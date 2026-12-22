@@ -10,14 +10,129 @@ function getArcPoint(cx: number, cy: number, r: number, progressPct: number): { 
   };
 }
 
-export function renderLoadingScreen(location: SavedLocation, message = 'Diyanet vakitleri yükleniyor...'): string {
+export function renderAyasofyaSVG(size = 76): string {
   return `
-    <div class="min-h-[100dvh] w-full flex flex-col items-center justify-center neu-bg text-[#FAFAFA] px-6 safe-top safe-bottom">
-      <div class="neu-raised w-16 h-16 rounded-full flex items-center justify-center mb-4">
-        <div class="w-8 h-8 rounded-full border-2 border-zinc-700 border-t-cyan-400 animate-spin"></div>
+    <svg width="${size}" height="${size}" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="as-dome" x1="60" y1="20" x2="60" y2="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#E0F2FE" />
+          <stop offset="45%" stop-color="#38BDF8" />
+          <stop offset="100%" stop-color="#0E7490" />
+        </linearGradient>
+        <linearGradient id="as-gold" x1="60" y1="8" x2="60" y2="30" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FEF08A" />
+          <stop offset="100%" stop-color="#F59E0B" />
+        </linearGradient>
+      </defs>
+
+      <!-- Outer Left Minaret -->
+      <path d="M16 94V38L19 25L22 38V94H16Z" fill="url(#as-dome)" opacity="0.92"/>
+      <rect x="14.5" y="45" width="9" height="2.4" rx="1.2" fill="#E0F2FE"/>
+      <rect x="14.5" y="57" width="9" height="2.4" rx="1.2" fill="#BAE6FD"/>
+      <circle cx="19" cy="21.5" r="1.8" fill="url(#as-gold)"/>
+
+      <!-- Inner Left Minaret -->
+      <path d="M29 94V44L31.5 33L34 44V94H29Z" fill="url(#as-dome)" opacity="0.78"/>
+      <rect x="27.8" y="50" width="7.4" height="2" rx="1" fill="#BAE6FD"/>
+
+      <!-- Outer Right Minaret -->
+      <path d="M98 94V38L101 25L104 38V94H98Z" fill="url(#as-dome)" opacity="0.92"/>
+      <rect x="96.5" y="45" width="9" height="2.4" rx="1.2" fill="#E0F2FE"/>
+      <rect x="96.5" y="57" width="9" height="2.4" rx="1.2" fill="#BAE6FD"/>
+      <circle cx="101" cy="21.5" r="1.8" fill="url(#as-gold)"/>
+
+      <!-- Inner Right Minaret -->
+      <path d="M86 94V44L88.5 33L91 44V94H86Z" fill="url(#as-dome)" opacity="0.78"/>
+      <rect x="84.8" y="50" width="7.4" height="2" rx="1" fill="#BAE6FD"/>
+
+      <!-- Main Central Dome of Ayasofya -->
+      <path d="M38 56C38 39 47.8 29 60 29C72.2 29 82 39 82 56H38Z" fill="url(#as-dome)"/>
+      <!-- Finial & Crescent -->
+      <line x1="60" y1="29" x2="60" y2="17" stroke="url(#as-gold)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M62.6 13.8A4.2 4.2 0 1 0 62.6 19.6A3.2 3.2 0 1 1 62.6 13.8Z" fill="url(#as-gold)"/>
+
+      <!-- Flanking Half-Domes -->
+      <path d="M28 66C28 57 34 52 43 52V66H28Z" fill="url(#as-dome)" opacity="0.88"/>
+      <path d="M92 66C92 57 86 52 77 52V66H92Z" fill="url(#as-dome)" opacity="0.88"/>
+
+      <!-- Main Sanctuary Facade -->
+      <rect x="26" y="65" width="68" height="29" rx="3" fill="url(#as-dome)" opacity="0.95"/>
+
+      <!-- Iconic Arched Windows & Imperial Gate -->
+      <rect x="43" y="57" width="3.2" height="5" rx="1.6" fill="#121419"/>
+      <rect x="50" y="56" width="3.2" height="6" rx="1.6" fill="#121419"/>
+      <rect x="58.4" y="55.5" width="3.2" height="6.5" rx="1.6" fill="#121419"/>
+      <rect x="66.8" y="56" width="3.2" height="6" rx="1.6" fill="#121419"/>
+      <rect x="73.8" y="57" width="3.2" height="5" rx="1.6" fill="#121419"/>
+
+      <!-- Lower Arches & Portal -->
+      <path d="M54 94V79C54 75.7 56.7 73 60 73C63.3 73 66 75.7 66 79V94H54Z" fill="#121419"/>
+      <path d="M36 94V82C36 80 37.6 78.5 39.5 78.5C41.4 78.5 43 80 43 82V94H36Z" fill="#121419" opacity="0.85"/>
+      <path d="M77 94V82C77 80 78.6 78.5 80.5 78.5C82.4 78.5 84 80 84 82V94H77Z" fill="#121419" opacity="0.85"/>
+
+      <!-- Horizon Base -->
+      <rect x="12" y="94" width="96" height="3.5" rx="1.75" fill="#7DD3FC" opacity="0.7"/>
+    </svg>
+  `;
+}
+
+export function renderLoadingScreen(
+  location: SavedLocation | null,
+  message = 'Konumunuz doğrulanıyor...',
+  subMessage?: string
+): string {
+  const locText =
+    subMessage ??
+    (location ? `${formatTitleTr(location.ilceAdi)}, ${formatTitleTr(location.sehirAdi)}` : 'GPS & Diyanet eşleştiriliyor');
+
+  return `
+    <div
+      class="min-h-[100dvh] w-full flex flex-col items-center justify-center neu-bg text-[#FAFAFA] px-6 safe-top safe-bottom"
+      style="background-image: radial-gradient(circle at 50% 42%, rgba(34, 211, 238, 0.14) 0%, rgba(20, 22, 27, 0) 62%);"
+    >
+      <!-- 3D Spinning Ayasofya Camii Medallion -->
+      <div class="relative flex items-center justify-center w-44 h-44 mb-7 ayasofya-stage">
+        <!-- Soft expanding GPS radar ring -->
+        <div class="absolute inset-3 rounded-full border border-cyan-400/35 ayasofya-radar"></div>
+
+        <!-- Deep 3D Neumorphic dish -->
+        <div class="neu-inset absolute inset-2 rounded-full"></div>
+
+        <!-- Orbiting glowing arc ring -->
+        <svg class="absolute inset-0 w-full h-full ayasofya-orbit" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="orbit-grad" x1="0" y1="0" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#22D3EE" stop-opacity="1" />
+              <stop offset="55%" stop-color="#38BDF8" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#22D3EE" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <circle cx="90" cy="90" r="82" stroke="url(#orbit-grad)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="190 340" />
+        </svg>
+
+        <!-- Raised 3D Spinning Medallion with Ayasofya Camii -->
+        <div
+          class="neu-raised w-28 h-28 rounded-full flex items-center justify-center border border-cyan-400/25 ayasofya-spin-3d"
+          style="box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), 0 0 22px rgba(34, 211, 238, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.14);"
+        >
+          ${renderAyasofyaSVG(78)}
+        </div>
       </div>
-      <p class="text-sm font-medium text-zinc-200">${message}</p>
-      <p class="text-xs text-zinc-500 mt-1">${formatTitleTr(location.ilceAdi)}, ${formatTitleTr(location.sehirAdi)}</p>
+
+      <!-- Status Text -->
+      <div class="text-center space-y-1.5">
+        <p class="text-sm font-semibold tracking-tight text-white">${message}</p>
+        <p class="text-xs text-zinc-400">${locText}</p>
+      </div>
+
+      <!-- Subtle CEVAHİR Diamond Signature -->
+      <div class="mt-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-full neu-inset-sm text-[10px] font-semibold tracking-[0.18em] text-zinc-300">
+        <svg width="10" height="10" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8 1.2L14 6.2L8 14.8L2 6.2L8 1.2Z" stroke="#7DD3FC" stroke-width="1.5" fill="rgba(125, 211, 252, 0.22)" />
+          <path d="M2.6 6.2H13.4" stroke="#7DD3FC" stroke-width="1.1" />
+        </svg>
+        <span>CEVAHİR</span>
+      </div>
     </div>
   `;
 }
